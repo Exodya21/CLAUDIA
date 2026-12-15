@@ -3123,6 +3123,17 @@ FC.runTests=()=>{const H='2026-10-26';const prev=FC._hoy;FC._hoy=H;const out=[];
   return {ok:a&&b&&c1&&c2&&d&&f,det:[a,b,c1,c2,d,f].join(',')};});
  T('Jornada','Descanso diario de menos de 30 minutos: cuenta como tiempo de trabajo (35 h, no 33,3 h); de 30 minutos o más, se resta',()=>{const k=FC.newC().c;const mk=(e,s2,dm)=>{const t=FC.newTramo(k,'efectivo',e,s2);t.menos=dm;return FC.dia({tramos:[t]});};const a=mk('08:00','15:00',20),b=mk('08:00','15:00',30);const d2=FC.dia({tramos:[FC.newTramo(k,'efectivo','08:00','15:00'),FC.newTramo(k,'descanso','11:00','11:20')]});return {ok:Math.abs(a.ef-7)<1e-9&&Math.abs(a.desc-1/3)<1e-9&&Math.abs(b.ef-6.5)<1e-9&&Math.abs(d2.ef-7)<1e-9,det:[a.ef,b.ef,d2.ef].join(' / ')};});
  T('Papeleta','Tabla del mes del alta: concepto «Octubre 2026 (20 días)»',()=>({ok:FC.mesConcepto('2026-10-01','2026-10-20')==='Octubre 2026 (20 días)'&&FC.mesConcepto('2026-10-01','2026-10-31')==='Octubre 2026'&&FC.mesConcepto('2026-09-15','2026-10-14')==='Septiembre y Octubre 2026 (30 días)'&&FC.mesConcepto('2025-12-20','2026-01-10')==='Diciembre 2025 y Enero 2026 (22 días)',det:FC.mesConcepto('2026-10-01','2026-10-20')}));
+ T('Plantilla nueva','Word de MNProgram con los «0» por defecto: una hora «0» no se carga (con aviso) y un mes con año «0» toma el año de las filas vecinas',()=>{
+  const X=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');const p=(t,st)=>`<w:p>${st?`<w:pPr><w:pStyle w:val="${st}"/></w:pPr>`:''}<w:r><w:t>${X(t)}</w:t></w:r></w:p>`;
+  const tb=rows=>`<w:tbl>${rows.map(r=>`<w:tr>${r.map(c=>`<w:tc>${p(c)}</w:tc>`).join('')}</w:tr>`).join('')}</w:tbl>`;const pr=rows=>tb([['Pregunta','Respuesta'],...rows]);
+  const body=[p('FICHA DE ENTREVISTA INICIAL'),p('6. FECHAS DE TRABAJO','Ttulo1'),p('Vida laboral','Ttulo2'),pr([['¿Cuándo empezó a trabajar?','01/11/2025'],['¿Cuándo terminó de trabajar?','31/01/2026']]),
+   p('9. JORNADA','Ttulo1'),p('Tabla de jornada','Ttulo2'),tb([['DÍAS','CANTIDAD','HORA INICIO','HORA FINAL','DESCANSO'],['LUNES','5','0','14:00','0'],['MARTES','','8:00','14:00','0'],['MIÉRCOLES','','0:00','6:00','0'],['JUEVES','','0','','0']]),
+   p('10. LO PERCIBIDO','Ttulo1'),tb([['MES','AÑO','PERCIBIDO (euros)','NETO'],['Noviembre','0','900',''],['Diciembre','2025','950',''],['Enero','0','800',''],['','0','0','']])].join('');
+  const xml=`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`;
+  const st=FC.newC(),c=st.c;const R=FC.plaAplicar(st,FC.plaLeer(xml,''));const U=((c.periodos[0]||{}).semanas||[{turnos:[]}])[0].turnos;
+  const okJ=U.length===2&&U.some(u=>u.dias.join()==='1'&&u.e==='08:00')&&U.some(u=>u.dias.join()==='2'&&u.e==='00:00')&&!U.some(u=>u.dias.includes(0)||u.dias.includes(3))&&R.rev.some(x=>/lunes tiene una hora «0»/.test(x))&&!R.rev.some(x=>/jueves/.test(x));
+  const ms=c.meses.map(m=>m.mes+':'+m.salario).join(',');
+  return {ok:okJ&&ms==='2025-11:900,2025-12:950,2026-01:800'&&R.rev.filter(x=>/sin año en el Word/.test(x)).length===2,det:JSON.stringify(U.map(u=>[u.dias,u.e,u.s]))+' | '+ms};});
  T('Plantilla nueva','Word con los títulos guardados con otro nombre interno de estilo (P1/P2, «Heading 1/2»): se lee igual',()=>{
   const X=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');const p=(t,st)=>`<w:p>${st?`<w:pPr><w:pStyle w:val="${st}"/></w:pPr>`:''}<w:r><w:t>${X(t)}</w:t></w:r></w:p>`;
   const tb=rows=>`<w:tbl>${rows.map(r=>`<w:tr>${r.map(c=>`<w:tc>${p(c)}</w:tc>`).join('')}</w:tr>`).join('')}</w:tbl>`;const pr=rows=>tb([['Pregunta','Respuesta'],...rows]);
@@ -4271,7 +4282,10 @@ FC.plaAplicar=(st,P)=>{const c=st.c,B=FC.esB&&FC.esB(c);const R={ok:[],falta:[],
  const jp=Q(8,'Jornada pactada','explique la jornada');if(B){const h=/(\d+(?:[.,]\d+)?)\s*h(?:oras)?\s*(semanal|a la semana|por semana)/.exec(norm(jp));if(h)putSi('rel.horasContrato',h[1].replace(',','.'),'Contrato: horas semanales');}
  /* 9. jornada (tabla por días; si está vacía, se lee el texto de la jornada pactada) */
  {const T=tablas(9,'Tabla de jornada')[0]||tablas(9).find(T=>T.rows.some(r=>norm(r[0])==='lunes'));const filas=[];
-  if(T)T.rows.forEach(r=>{const d=DIAS.indexOf(norm(r[0]));if(d<0)return;const e=hora(r[2]),s=hora(r[3]);if(e&&s)filas.push({d,e,s,m:minutos(r[4])});});
+  /* MNProgram pone «0» por defecto en las horas vacías: un «0» solo no es una hora (medianoche se escribe 0:00 o 24:00) */
+  const cero=v=>/^\s*0+\s*$/.test(String(v||''));
+  if(T)T.rows.forEach(r=>{const d=DIAS.indexOf(norm(r[0]));if(d<0)return;const e=cero(r[2])?'':hora(r[2]),s=cero(r[3])?'':hora(r[3]);if(e&&s)filas.push({d,e,s,m:minutos(r[4])});
+   else if((e||s)&&(cero(r[2])||cero(r[3])))R.rev.push(`Jornada: el ${String(r[0]).trim().toLowerCase()} tiene una hora «0» y no se ha cargado (si empezaba o terminaba a medianoche, escriba 0:00 o 24:00)`);});
   let leida='';if(!filas.length&&jp){const k=norm(jp);let ds=[];const rg=/(lunes|martes|miercoles|jueves|viernes|sabado|domingo)s? (?:a|al|hasta) (?:el )?(lunes|martes|miercoles|jueves|viernes|sabado|domingo)/.exec(k);
    if(rg){let a=DIAS.indexOf(rg[1]),b=DIAS.indexOf(rg[2]);for(let x=a;;x=(x+1)%7){ds.push(x);if(x===b)break;}}else DIAS.forEach((n,x)=>{if(new RegExp('\\b'+n).test(k))ds.push(x);});
    const hh=[...String(jp).matchAll(/(\d{1,2}(?:[:.h]\d{2})?)\s*(?:h|horas)?\s*(?:a|-|–|hasta)\s*(?:las\s*)?(\d{1,2}(?:[:.h]\d{2})?)/gi)].map(m=>[hora(m[1]),hora(m[2])]).filter(x=>x[0]&&x[1]);
@@ -4285,7 +4299,11 @@ FC.plaAplicar=(st,P)=>{const c=st.c,B=FC.esB&&FC.esB(c);const R={ok:[],falta:[],
   if(jp)nota('periodos','jornada pactada: '+jp.replace(/\s+/g,' '));const cm2=Q(9,'Comentarios','¿tiene varios');if(cm2)obs.push('Turnos y horas extra: '+cm2);}
  /* 10. lo percibido */
  {const T=tablas(10).find(T=>T.rows.some(r=>norm(r[0])==='mes'));const M=[];
-  if(T)T.rows.forEach(r=>{const k=norm(r[0]);let mi=MESES.indexOf(k);if(mi<0&&/^\d{1,2}$/.test(k))mi=+k-1;const y=num(r[1]),v=num(r[2]);if(mi>=0&&mi<12&&/^\d{4}$/.test(y)&&v)M.push({mes:`${y}-${String(mi+1).padStart(2,'0')}`,v,neto:/x|si/i.test(r[3]||'')});});
+  /* filas con mes e importe; el año puede faltar o venir como «0» (valor por defecto de MNProgram): se deduce de las filas vecinas */
+  const F=[];if(T)T.rows.forEach(r=>{const k=norm(r[0]);let mi=MESES.indexOf(k);if(mi<0&&/^\d{1,2}$/.test(k))mi=+k-1;const y=num(r[1]),v=num(r[2]);if(mi>=0&&mi<12&&v)F.push({mi,y:/^\d{4}$/.test(y)?+y:0,v,neto:/x|si/i.test(r[3]||''),txt:String(r[0]).trim()});});
+  for(let i=1;i<F.length;i++)if(!F[i].y&&F[i-1].y){F[i].y=F[i-1].y+(F[i].mi<=F[i-1].mi?1:0);F[i].ded=1;}
+  for(let i=F.length-2;i>=0;i--)if(!F[i].y&&F[i+1].y){F[i].y=F[i+1].y-(F[i].mi>=F[i+1].mi?1:0);F[i].ded=1;}
+  F.forEach(x=>{if(!x.y)return;M.push({mes:`${x.y}-${String(x.mi+1).padStart(2,'0')}`,v:x.v,neto:x.neto});if(x.ded)R.rev.push(`Lo percibido: ${x.txt} sin año en el Word; se ha tomado ${x.y}`);});
   const igual=siNo(Q(10,'Comentarios','explicar si siempre'));const sc=num(Q(8,'Salario pactado','salario contractual'));
   if(M.length&&!c.meses.length){const vs=new Set(M.map(x=>x.v));if(vs.size===1&&igual!=='no'){put('sal.fijo','si','Salario: ¿siempre la misma cantidad?');put('sal.importe',M[0].v,'Salario: importe mensual');}
     else{put('sal.fijo','no','Salario: ¿siempre la misma cantidad?');M.forEach(x=>c.meses.push(Object.assign(FC.T.meses(c),{mes:x.mes,salario:x.v,obs:x.neto?'importe neto':''})));R.ok.push(`Salario mes a mes (${M.length} meses)`);}

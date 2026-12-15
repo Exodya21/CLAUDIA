@@ -1,7 +1,7 @@
 # Informe técnico · Super Ficha Laboral
 
 Fecha del informe: 15/12/2026 · Fuente: código del repositorio (rama de trabajo) y `LEEME_TRASPASO.md`
-Estado verificado: **154 de 154 pruebas automáticas superadas** (`npm test`), sin errores de carga.
+Estado verificado: **155 de 155 pruebas automáticas superadas** (`npm test`), sin errores de carga.
 
 ---
 
@@ -166,7 +166,7 @@ Todas las vías **solo rellenan lo que está vacío** y listan lo que falta.
 
 ### 7.1 Calidad
 
-- 154 pruebas en `FC.runTests()` (cálculos, plazos, papeleta, importadores) y una prueba de punta a punta con Node + jsdom (`npm test`). Estado actual: 154/154, sin errores.
+- 155 pruebas en `FC.runTests()` (cálculos, plazos, papeleta, importadores) y una prueba de punta a punta con Node + jsdom (`npm test`). Estado actual: 155/155, sin errores.
 
 ### 7.2 Pendiente de validar por el abogado
 
@@ -258,3 +258,20 @@ Si se sube la plantilla en el recuadro de «Ficha antigua», la página la recon
 - No cambiar el texto de las preguntas (se buscan por su inicio, sin tildes ni mayúsculas).
 - Guardar en .docx (los .doc antiguos no se leen).
 - Si MNProgram usa campos de combinación, el Word descargado debe llevar el valor ya escrito (la página ignora los códigos de campo y lee el texto visible).
+
+### 10.5 Plantilla real de MNProgram (revisada el 15/12/2026)
+
+La plantilla que se usa en MNProgram está guardada, vacía y sin datos de autor, en `documentacion/PLANTILLA_MN_ACTUAL_VACIA.docx`.
+
+- **Es compatible:** tiene el orden original con apartados numerados (1 a 14 y «Datos de la entrevista»). Sus preguntas coinciden una a una con la plantilla ficticia de prueba, que carga 60 respuestas.
+- **MNProgram rellena las respuestas con campos de combinación** (`persovalores_personalizableNNN`, `clientes_…`). La Super Ficha ignora el código del campo y lee el valor escrito, así que funciona.
+- **MNProgram escribe «0» en las casillas numéricas vacías** de la tabla de jornada (hora de inicio, hora final, descanso) y de lo percibido (año, importe). Antes del 15/12/2026, un «0» en la hora se leía como medianoche (por ejemplo, lunes de 00:00 a 22:00) y un mes con año «0» se perdía. Ahora:
+  - una hora escrita solo «0» se trata como vacía y sale un aviso para revisar (la medianoche se escribe 0:00 o 24:00);
+  - un mes con año vacío o «0» toma el año de las filas vecinas y sale un aviso.
+- **Casillas sin campo de MNProgram en esta versión**, que quedan vacías en el Word aunque el dato esté en MNProgram:
+  - «1. Datos del cliente»: nombre completo, correo, NIF/CIF, fecha de nacimiento, teléfono, provincia, población, código postal y dirección (solo «Movil» tiene campo);
+  - «¿Cuándo empezó a trabajar?» y «¿Cuándo terminó de trabajar?» del apartado 1;
+  - «2. Antes de empezar»: otro abogado, papeleta o demanda previa y sus fechas, si quiere que se estudie el caso y qué quiere reclamar;
+  - «Datos de la entrevista»: fecha de realización.
+
+  En la versión anterior de la plantilla, varias de esas casillas sí tenían campo (`clientes_snifcli`, `clientes_fechanacimiento`, `clientes_stelefonocli`, `clientes_sprovinciacli`, `clientes_spoblacioncli`, `clientes_scodpostalcli`, `clientes_sdomiciliocli`, `persovalores_personalizable217` a `221` y `301`/`302`, `persovaloresmul_personalizablemul222`, `CREATEDATE`). Conviene volver a insertarlos en la plantilla de MNProgram. Mientras tanto, la Super Ficha marca esos datos como pendientes y el asesor los completa en la ficha.

@@ -1154,6 +1154,17 @@ FC.runTests=()=>{const H='2026-10-26';const prev=FC._hoy;FC._hoy=H;const out=[];
   return {ok:a&&b&&c1&&c2&&d&&f,det:[a,b,c1,c2,d,f].join(',')};});
  T('Jornada','Descanso diario de menos de 30 minutos: cuenta como tiempo de trabajo (35 h, no 33,3 h); de 30 minutos o más, se resta',()=>{const k=FC.newC().c;const mk=(e,s2,dm)=>{const t=FC.newTramo(k,'efectivo',e,s2);t.menos=dm;return FC.dia({tramos:[t]});};const a=mk('08:00','15:00',20),b=mk('08:00','15:00',30);const d2=FC.dia({tramos:[FC.newTramo(k,'efectivo','08:00','15:00'),FC.newTramo(k,'descanso','11:00','11:20')]});return {ok:Math.abs(a.ef-7)<1e-9&&Math.abs(a.desc-1/3)<1e-9&&Math.abs(b.ef-6.5)<1e-9&&Math.abs(d2.ef-7)<1e-9,det:[a.ef,b.ef,d2.ef].join(' / ')};});
  T('Papeleta','Tabla del mes del alta: concepto «Octubre 2026 (20 días)»',()=>({ok:FC.mesConcepto('2026-10-01','2026-10-20')==='Octubre 2026 (20 días)'&&FC.mesConcepto('2026-10-01','2026-10-31')==='Octubre 2026'&&FC.mesConcepto('2026-09-15','2026-10-14')==='Septiembre y Octubre 2026 (30 días)'&&FC.mesConcepto('2025-12-20','2026-01-10')==='Diciembre 2025 y Enero 2026 (22 días)',det:FC.mesConcepto('2026-10-01','2026-10-20')}));
+ T('Plantilla nueva','Word de MNProgram con los «0» por defecto: una hora «0» no se carga (con aviso) y un mes con año «0» toma el año de las filas vecinas',()=>{
+  const X=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');const p=(t,st)=>`<w:p>${st?`<w:pPr><w:pStyle w:val="${st}"/></w:pPr>`:''}<w:r><w:t>${X(t)}</w:t></w:r></w:p>`;
+  const tb=rows=>`<w:tbl>${rows.map(r=>`<w:tr>${r.map(c=>`<w:tc>${p(c)}</w:tc>`).join('')}</w:tr>`).join('')}</w:tbl>`;const pr=rows=>tb([['Pregunta','Respuesta'],...rows]);
+  const body=[p('FICHA DE ENTREVISTA INICIAL'),p('6. FECHAS DE TRABAJO','Ttulo1'),p('Vida laboral','Ttulo2'),pr([['¿Cuándo empezó a trabajar?','01/11/2025'],['¿Cuándo terminó de trabajar?','31/01/2026']]),
+   p('9. JORNADA','Ttulo1'),p('Tabla de jornada','Ttulo2'),tb([['DÍAS','CANTIDAD','HORA INICIO','HORA FINAL','DESCANSO'],['LUNES','5','0','14:00','0'],['MARTES','','8:00','14:00','0'],['MIÉRCOLES','','0:00','6:00','0'],['JUEVES','','0','','0']]),
+   p('10. LO PERCIBIDO','Ttulo1'),tb([['MES','AÑO','PERCIBIDO (euros)','NETO'],['Noviembre','0','900',''],['Diciembre','2025','950',''],['Enero','0','800',''],['','0','0','']])].join('');
+  const xml=`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}</w:body></w:document>`;
+  const st=FC.newC(),c=st.c;const R=FC.plaAplicar(st,FC.plaLeer(xml,''));const U=((c.periodos[0]||{}).semanas||[{turnos:[]}])[0].turnos;
+  const okJ=U.length===2&&U.some(u=>u.dias.join()==='1'&&u.e==='08:00')&&U.some(u=>u.dias.join()==='2'&&u.e==='00:00')&&!U.some(u=>u.dias.includes(0)||u.dias.includes(3))&&R.rev.some(x=>/lunes tiene una hora «0»/.test(x))&&!R.rev.some(x=>/jueves/.test(x));
+  const ms=c.meses.map(m=>m.mes+':'+m.salario).join(',');
+  return {ok:okJ&&ms==='2025-11:900,2025-12:950,2026-01:800'&&R.rev.filter(x=>/sin año en el Word/.test(x)).length===2,det:JSON.stringify(U.map(u=>[u.dias,u.e,u.s]))+' | '+ms};});
  T('Plantilla nueva','Word con los títulos guardados con otro nombre interno de estilo (P1/P2, «Heading 1/2»): se lee igual',()=>{
   const X=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');const p=(t,st)=>`<w:p>${st?`<w:pPr><w:pStyle w:val="${st}"/></w:pPr>`:''}<w:r><w:t>${X(t)}</w:t></w:r></w:p>`;
   const tb=rows=>`<w:tbl>${rows.map(r=>`<w:tr>${r.map(c=>`<w:tc>${p(c)}</w:tc>`).join('')}</w:tr>`).join('')}</w:tbl>`;const pr=rows=>tb([['Pregunta','Respuesta'],...rows]);
