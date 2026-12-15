@@ -198,3 +198,63 @@ Todas las vías **solo rellenan lo que está vacío** y listan lo que falta.
 4. Para añadir un convenio: procesarlo con la skill `convenio-a-markdown` en `convenios/<carpeta>/` y volver a construir.
 
 Criterios que no se deben romper: no inventar redacción, municipios ni organismos; no poner botones que no funcionen; no pedir contraseñas; no enviar escritos automáticamente; no dar plazos definitivos.
+
+---
+
+## 9. Qué hace Claude exactamente dentro de la Super Ficha
+
+La página pide a claude.ai dos permisos al abrirse: `sample` (pedir a Claude que lea un texto y devuelva datos) y `downloads` (guardar archivos). Si la ficha se abre fuera de claude.ai, esos permisos no existen: las opciones con Claude se ocultan o avisan, y todo lo demás funciona igual.
+
+| Función | Dónde | Qué recibe Claude | Qué devuelve | Archivo |
+|---|---|---|---|---|
+| Rellenar desde una **ficha antigua en Word libre** | Paso 0, recuadro «Ficha antigua» | El texto del .docx (hasta 150.000 caracteres) | JSON con las respuestas; solo se rellenan preguntas vacías | `fc_import.js` |
+| **Leer un convenio** en PDF, Word o texto | Ficha B, paso 3, «Leer el convenio con Claude» | Las partes relevantes del convenio (≈140.000 caracteres) | Tablas, pluses, jornada, pagas, vacaciones, IT y preaviso, con el artículo de cada dato | `fc_ui.js` |
+| **Datos de la empresa desde axesor** | Ficha B, paso 2, «Pegar la ficha de axesor» | El texto copiado de la página de la empresa | Razón social, domicilio social, CNAE, actividad y administrador; avisa si el CIF no coincide | `fc_ui.js` |
+| Descargar los Word | Paso 10 | Nada (no es IA): solo el permiso de descarga | — | `fc_ui.js` (`FC.dl`) |
+
+Fuera de la página, en Claude Code, están las skills `convenio-colectivo-aplicable` (identifica el convenio; la ficha prepara la petición con «Copiar la petición») y `convenio-a-markdown` (convierte el convenio en `resumen.json` para el catálogo).
+
+**Sin Claude** (código fijo, sin coste y siempre igual): la lectura de la plantilla de entrevista, todos los cálculos, plazos, avisos y contradicciones, el juzgado y el organismo, la redacción de la papeleta y la generación de los Word.
+
+---
+
+## 10. Conexión con MNProgram mediante la plantilla Word
+
+No hay conexión directa (API) entre MNProgram y la Super Ficha. El puente es un archivo: la plantilla «Ficha de entrevista inicial» en Word.
+
+### 10.1 Circuito
+
+1. **En MNProgram**: se rellena la plantilla «Ficha de entrevista inicial» del expediente y se descarga en Word (.docx).
+2. **En la Super Ficha**: se abre una ficha nueva (B o C) y, en el paso 0, recuadro **«Ficha nueva (plantilla Ficha de entrevista inicial)»**, se pulsa «Subir plantilla en Word» o se arrastra el archivo.
+3. La página lee el Word **sin Claude** (`fc_plantilla.js`) y rellena **solo las preguntas vacías**.
+4. Aparece un resumen: respuestas cargadas, respuestas a revisar (nombres partidos en nombre y apellidos, direcciones escritas en una línea, horarios…), preguntas obligatorias sin responder (con enlace a su paso) y datos que no estaban en el Word.
+5. El asesor completa lo que falta en la ficha y sigue hasta la revisión y la papeleta.
+
+Si se sube la plantilla en el recuadro de «Ficha antigua», la página la reconoce y la lee igualmente sin Claude.
+
+### 10.2 Cómo reconoce y lee el Word
+
+- **Reconocimiento**: el documento debe contener el texto «FICHA DE ENTREVISTA INICIAL» y al menos una tabla con la cabecera **«Pregunta | Respuesta»**.
+- **Apartados**: los títulos de nivel 1 deben estar **numerados** («1. DATOS DEL CLIENTE» … «14. CRONOLOGÍA…», más «DATOS DE LA ENTREVISTA»). El nivel se detecta por el estilo (Título 1/2, Heading 1/2 o P1/P2, en cualquier idioma).
+- **Respuestas**: a la derecha de la pregunta o en la fila de debajo. Si una pregunta se ha movido a otro apartado, se encuentra igual siempre que aparezca una sola vez en el documento.
+- **Normalización**: fechas en cualquier formato habitual («06/11/2026», «6 de noviembre de 2026»), horas («8h», «8:30», «8,5»), importes en euros, sí/no, tratamiento D./D.ª.
+- Tabla de jornada (días, horas de inicio y fin, descansos) → semanas modelo; tabla de lo percibido (mes, año, importe, neto) → meses de salario; cronología → una entrada por párrafo.
+- En la ficha B, si el convenio escrito coincide con uno solo del catálogo, se carga.
+- Lo que no tiene casilla propia va a «Observaciones» («De la plantilla…»). Las direcciones importadas quedan sin la marca «comprobada» de Google Maps.
+
+### 10.3 Comprobación (15/12/2026)
+
+| Word | Reconocido | Respuestas cargadas | A revisar |
+|---|---|---|---|
+| `PLANTILLA_FICHA_LABORAL_RELLENA_FICTICIA.docx` (orden original numerado) | Sí | 60 | 13 |
+| `PLANTILLA_FICHA_RELLENA_FICTICIA.docx` (orden original numerado) | Sí | 60 | 12 |
+| `PLANTILLA_FICHA_VACIA_REORGANIZADA.docx` (ENCABEZADO, DICE, PRIMER HECHO…) | Sí | 0 | — |
+
+**Importante:** desde el cambio del 18/11/2026 solo se lee el **orden original con apartados numerados**. Un Word con la organización «ENCABEZADO, DICE, PRIMER HECHO…» se reconoce como plantilla, pero sus respuestas no llegan a la ficha (salvo preguntas únicas). La plantilla que use MNProgram tiene que ser la de apartados numerados, o hay que volver a activar la lectura de la reorganizada.
+
+### 10.4 Reglas para que la plantilla de MNProgram funcione
+
+- No cambiar los títulos numerados ni la cabecera «Pregunta | Respuesta».
+- No cambiar el texto de las preguntas (se buscan por su inicio, sin tildes ni mayúsculas).
+- Guardar en .docx (los .doc antiguos no se leen).
+- Si MNProgram usa campos de combinación, el Word descargado debe llevar el valor ya escrito (la página ignora los códigos de campo y lee el texto visible).
